@@ -137,6 +137,10 @@ def fetch_us10y():
     return {"value": value, "previous": previous, "as_of": day, "fetched_at": now}
 
 
+def fetch_breadth():
+    return parse_breadth(_read(BREADTH_URL))
+
+
 def fetch_market_context():
     def safe(name, fetch):
         try:
@@ -145,7 +149,7 @@ def fetch_market_context():
             logging.getLogger("portfolio.error").warning("%s fetch failed: %s", name, type(exc).__name__)
             return None
     jobs = {"us10y": fetch_us10y,
-            "breadth": lambda: parse_breadth(_read(BREADTH_URL)),
+            "breadth": fetch_breadth,
             "put_call": lambda: parse_put_call(_read(CBOE_URL))}
     with ThreadPoolExecutor(max_workers=3) as pool:
         futures = {name: pool.submit(safe, name, fetch) for name, fetch in jobs.items()}

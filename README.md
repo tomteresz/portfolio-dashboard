@@ -146,6 +146,9 @@ Choose Erste-DM or XTB. Tab switching happens in the browser to preserve scroll
 position. Summaries cover market value, invested capital, daily change and
 return since purchase, separately per portfolio and for all holdings together.
 
+- When adding or editing a position, Erste-DM accepts whole shares and XTB
+  supports fractional shares with four decimal places. The holdings table
+  and mobile view display quantities using the portfolio's precision.
 - Daily position change in USD is `shares * (price - previous session close)`.
   Portfolio daily percentages are weighted by previous-close position values.
   Missing reference prices or mixed quote dates prevent incomplete totals.
@@ -285,11 +288,12 @@ valuation. Missing values are dashes.
 
 The compact breadth chart uses a green line for advancing issues and a red line
 for declining issues over the last 14 calendar days. Hover over a point to see
-both counts and net advances. When the dashboard refreshes, it saves the latest Finviz
-reading fetched at least 15 minutes after that day's regular US session closes
-in `market_breadth.sqlite3` beside the portfolio file. History starts with the
-first saved reading. Equity Put/Call has its own chart showing available daily
-Cboe equity put/call ratios from the last 14 calendar days.
+both counts and net advances. The running server saves one Finviz reading per US
+trading day in `market_breadth.sqlite3` beside the portfolio file. It starts
+checking 15 minutes after the regular close on the NYSE calendar and stops at
+the start of overnight trading. It works with the dashboard closed. History
+starts with the first saved reading. Equity Put/Call has its own chart showing
+available daily Cboe equity put/call ratios from the last 14 calendar days.
 
 The 14-day line charts use daily Yahoo Finance data for VIX (`^VIX`), US 10Y
 (`^TNX`), WTI futures (`CL=F`), and the Nasdaq 100 and S&P 500 cash indexes

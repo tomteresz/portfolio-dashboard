@@ -10,10 +10,20 @@ from starlette.middleware import Middleware
 
 from portfolio_app.app_logging import AccessLogMiddleware, configure_logs, log_script_error
 from portfolio_app.auth_routes import ROUTES
+from portfolio_app.breadth_history import capture_breadth_history
 from portfolio_app.windows_asyncio import install_transport_cleanup
 
 configure_logs()
 install_transport_cleanup()
+
+
+async def collect_market_breadth():
+    while True:
+        try:
+            await asyncio.to_thread(capture_breadth_history)
+        except Exception:
+            configure_logs()[1].exception("Could not capture market breadth history")
+        await asyncio.sleep(60)
 
 
 @asynccontextmanager
@@ -32,13 +42,16 @@ async def startup(_):
             url = f"{scheme}://{host}:{port}/" + (path + "/" if path else "")
             await asyncio.to_thread(webbrowser.open, url)
         browser_task = asyncio.create_task(open_browser())
+    breadth_task = asyncio.create_task(collect_market_breadth())
     try:
         yield
     finally:
-        if browser_task:
-            browser_task.cancel()
+        tasks = [task for task in (browser_task, breadth_task) if task is not None]
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
             with suppress(asyncio.CancelledError):
-                await browser_task
+                await task
 
 
 app = st.App(Path(__file__).with_name("portfolio_app") / "dashboard.py", routes=ROUTES,

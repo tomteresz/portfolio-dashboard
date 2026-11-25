@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sqlite3
 
-from portfolio_app.market_context import EXCHANGE_ZONE
+from portfolio_app.market_context import EXCHANGE_ZONE, fetch_breadth
 from portfolio_app.market_data import _instant
 from portfolio_app.portfolio_store import PORTFOLIO_PATH
 
@@ -22,7 +22,7 @@ def _after_close(fetched_at, regular_session):
             and fetched_at.astimezone(EXCHANGE_ZONE).date() == end.astimezone(EXCHANGE_ZONE).date())
 
 
-def load_breadth_history(breadth, regular_session, *, now=None, path=None):
+def load_breadth_history(breadth=None, regular_session=None, *, now=None, path=None):
     """Update with the latest eligible sample and read the rolling calendar window."""
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(EXCHANGE_ZONE).date()
@@ -54,3 +54,27 @@ def load_breadth_history(breadth, regular_session, *, now=None, path=None):
         """, (first_day.isoformat(), today.isoformat())).fetchall()
     return [{"day": day, "advancing": up, "declining": down, "net": up - down}
             for day, up, down in rows]
+
+
+def capture_breadth_history(*, now=None, path=None):
+    """Capture today's eligible Finviz reading without a dashboard session."""
+    from exchange_calendars import get_calendar
+
+    checked_at = now or datetime.now(timezone.utc)
+    local_time = checked_at.astimezone(EXCHANGE_ZONE)
+    day = local_time.date().isoformat()
+    calendar = get_calendar("XNYS")
+    if not calendar.is_session(day):
+        return
+    close = calendar.session_close(day).to_pydatetime()
+    # Overnight trades from 21:00 ET belong to the next trading day.
+    overnight_start = local_time.replace(hour=21, minute=0, second=0, microsecond=0)
+    if not close + _AFTER_CLOSE <= checked_at < overnight_start:
+        return
+    history = load_breadth_history(now=checked_at, path=path)
+    if history and history[-1]["day"] == day:
+        return
+    session = {"start": calendar.session_open(day).to_pydatetime(), "end": close}
+    reading = fetch_breadth()
+    if reading["fetched_at"] < overnight_start:
+        load_breadth_history(reading, session, now=now, path=path)
